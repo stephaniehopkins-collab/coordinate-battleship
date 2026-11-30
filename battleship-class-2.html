@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Coordinate Plane Battleship — CLASS 2</title>
+<style>
+:root{color-scheme:light dark;--bg:#f5f7fb;--panel:#fff;--ink:#172033;--muted:#657087;--line:#d8deea;--accent:#2457c5}
+@media(prefers-color-scheme:dark){:root{--bg:#111827;--panel:#1d293b;--ink:#eef3ff;--muted:#aab6ca;--line:#39465b;--accent:#79a3ff}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+main{max-width:1050px;margin:auto;padding:20px;display:grid;gap:14px}
+header,.panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px}
+header{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+h1{font-size:clamp(1.35rem,3vw,2rem);margin:0}h2{font-size:1.05rem;margin:0 0 8px}
+.sub,.muted{color:var(--muted);font-size:.9rem}
+button{font:inherit;font-weight:650;border:1px solid var(--line);border-radius:9px;padding:9px 13px;background:var(--panel);color:var(--ink);cursor:pointer}
+button.primary{background:var(--accent);color:white;border-color:var(--accent)}
+button:focus-visible,.point:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.stat{text-align:center;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:9px}
+.stat strong{display:block;font-size:1.5rem;font-variant-numeric:tabular-nums}
+.board-wrap{width:100%;max-width:760px;margin:auto}
+svg{display:block;width:100%;height:auto;touch-action:manipulation}
+.point{cursor:pointer}.point:focus{outline:none}.point:focus circle{stroke:var(--accent);stroke-width:3}
+.legend{display:flex;gap:18px;justify-content:center;flex-wrap:wrap;font-size:.9rem;margin-top:8px}
+.result{text-align:center;min-height:72px}.result strong{font-size:1.25rem;display:block;margin:3px}
+.actions{display:flex;gap:8px;flex-wrap:wrap}.actions button{flex:1}
+@media(max-width:560px){main{padding:10px}.stats{gap:6px}.stat{padding:7px}.stat strong{font-size:1.25rem}}
+</style>
+</head>
+<body>
+<main>
+<header>
+ <div><h1>🚢 Coordinate Plane Battleship</h1><div class="sub">CLASS 2 · Four quadrants · Integer coordinates from −15 to 15</div></div>
+ <div class="actions" style="flex:0 0 auto"><button id="newGame" class="primary">↻ New game</button></div>
+</header>
+<section class="stats" aria-label="Game score">
+ <div class="stat"><span class="muted">Hits</span><strong id="hits">0</strong></div>
+ <div class="stat"><span class="muted">Misses</span><strong id="misses">0</strong></div>
+ <div class="stat"><span class="muted">Ships sunk</span><strong id="sunk">0 / 5</strong></div>
+</section>
+<section class="panel">
+ <div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:6px">
+  <h2>Game board</h2><span class="muted">Say the ordered pair before firing: (x, y)</span>
+ </div>
+ <div class="board-wrap"><svg id="board" viewBox="0 0 700 700" role="group" aria-label="Interactive coordinate plane from negative fifteen to positive fifteen on both axes"></svg></div>
+ <div class="legend"><span>⚫ Untouched</span><span>🔴 Hit</span><span>🔵 Miss</span></div>
+</section>
+<section class="panel result" aria-live="polite">
+ <span class="muted">Shot result and coordinate practice</span>
+ <strong id="result">Choose a coordinate!</strong>
+ <div id="detail" class="muted">Remember: move across the x-axis first, then up or down on the y-axis.</div>
+</section>
+<section class="panel">
+ <h2>Classroom directions</h2>
+ <p style="margin:4px 0 10px">Before selecting a point, the student says the ordered pair and identifies its quadrant. For example: “negative 4, positive 7, Quadrant II.”</p>
+ <div class="actions"><button id="repeat">Repeat last coordinate</button><button id="resetShots">Clear shots / new fleet</button></div>
+ <p class="muted" style="margin:10px 0 0">Fleet: carrier (5), battleship (4), cruiser (3), submarine (3), destroyer (2). Ships are hidden and placed randomly in straight horizontal or vertical lines. This class's game is saved in this browser on this device.</p>
+</section>
+</main>
+<script>
+(()=>{
+"use strict";
+const class2="coordBattleship_class2_v1";
+const svg=document.getElementById("board"),NS="http://www.w3.org/2000/svg";
+const shipsSpec=[["Carrier",5],["Battleship",4],["Cruiser",3],["Submarine",3],["Destroyer",2]];
+let fleet=[],shots={},last=null,finished=false;
+const $=id=>document.getElementById(id), px=n=>50+(n+15)*20;
+function node(tag,attrs,parent=svg,text=""){
+ const e=document.createElementNS(NS,tag);
+ for(const [k,v] of Object.entries(attrs||{}))e.setAttribute(k,v);
+ if(text)e.textContent=text;parent.appendChild(e);return e;
+}
+function makeFleet(){
+ fleet=[];const occupied=new Set();
+ for(const [name,length] of shipsSpec){
+  let cells,tries=0;
+  do{
+   const horizontal=Math.random()<.5,x=Math.floor(Math.random()*31)-15,y=Math.floor(Math.random()*31)-15;
+   cells=Array.from({length},(_,i)=>[x+(horizontal?i:0),y+(horizontal?0:i)]);
+   tries++;
+  }while((cells.some(([a,b])=>Math.abs(a)>15||Math.abs(b)>15||occupied.has(`${a},${b}`)))&&tries<5000);
+  cells.forEach(([a,b])=>occupied.add(`${a},${b}`));fleet.push({name,length,cells,hit:[]});
+ }
+}
+function quadrant(x,y){
+ if(x===0&&y===0)return "the origin";
+ if(x===0)return "the y-axis";
+ if(y===0)return "the x-axis";
+ if(x>0&&y>0)return "Quadrant I";
+ if(x<0&&y>0)return "Quadrant II";
+ if(x<0&&y<0)return "Quadrant III";
+ return "Quadrant IV";
+}
+function save(){
+ try{localStorage.setItem(class2,JSON.stringify({fleet,shots,last,finished}));}catch(e){}
+}
+function load(){
+ try{
+  const s=JSON.parse(localStorage.getItem(class2)||"null");
+  if(s&&Array.isArray(s.fleet)&&s.fleet.length===5&&s.shots){fleet=s.fleet;shots=s.shots;last=s.last;finished=!!s.finished;return true;}
+ }catch(e){}
+ return false;
+}
+function draw(){
+ svg.replaceChildren();
+ for(let i=-15;i<=15;i++){
+  node("line",{x1:px(i),y1:50,x2:px(i),y2:650,stroke:"var(--line)","stroke-width":i===0?2:0.7});
+  node("line",{x1:50,y1:px(-i),x2:650,y2:px(-i),stroke:"var(--line)","stroke-width":i===0?2:0.7});
+ }
+ node("line",{x1:50,y1:350,x2:665,y2:350,stroke:"var(--ink)","stroke-width":2.4});
+ node("path",{d:"M655 344 L665 350 L655 356",fill:"none",stroke:"var(--ink)","stroke-width":2});
+ node("line",{x1:350,y1:650,x2:350,y2:37,stroke:"var(--ink)","stroke-width":2.4});
+ node("path",{d:"M344 45 L350 35 L356 45",fill:"none",stroke:"var(--ink)","stroke-width":2});
+ for(let i=-15;i<=15;i++){
+  node("text",{x:px(i),y:369,"text-anchor":"middle","font-size":i%5===0?12:9,fill:"var(--muted)"},svg,String(i));
+  if(i!==0)node("text",{x:336,y:px(i)+4,"text-anchor":"end","font-size":i%5===0?12:9,fill:"var(--muted)"},svg,String(i));
+ }
+ node("text",{x:672,y:345,"font-size":15,"font-weight":700,fill:"var(--ink)"},svg,"x");
+ node("text",{x:363,y:35,"font-size":15,"font-weight":700,fill:"var(--ink)"},svg,"y");
+ node("text",{x:360,y:366,"font-size":10,fill:"var(--muted)"},svg,"0");
+ for(let y=15;y>=-15;y--)for(let x=-15;x<=15;x++){
+  const key=`${x},${y}`,shot=shots[key],g=node("g",{class:"point",tabindex:"0",role:"button","aria-label":`Coordinate ${x}, ${y}${shot?`, ${shot}`:""}`,"data-x":x,"data-y":y});
+  node("circle",{cx:px(x),cy:px(y),r:shot?7:3.1,fill:shot?(shot==="hit"?"#e34b4b":"#3195d3"):"var(--ink)",opacity:shot?1:.55,stroke:shot?"white":"none","stroke-width":1.2},g);
+  if(shot==="miss")node("path",{d:`M${px(x)-3} ${px(y)-3} l6 6 m0 -6 l-6 6`,stroke:"white","stroke-width":1.4},g);
+  if(shot==="hit")node("path",{d:`M${px(x)-4} ${px(y)-4} l8 8 m0 -8 l-8 8`,stroke:"white","stroke-width":1.7},g);
+ }
+}
+function updateStats(){
+ const vals=Object.values(shots),hitCount=vals.filter(v=>v==="hit").length;
+ $("hits").textContent=hitCount;$("misses").textContent=vals.length-hitCount;
+ $("sunk").textContent=`${fleet.filter(s=>s.hit.length===s.length).length} / 5`;
+}
+function fire(x,y){
+ if(finished)return;
+ const key=`${x},${y}`;
+ if(shots[key]){$("result").textContent=`Already picked (${x}, ${y})`;$("detail").textContent="Choose a different coordinate. This shot is already marked.";return;}
+ last=[x,y];const ship=fleet.find(s=>s.cells.some(([a,b])=>a===x&&b===y));
+ shots[key]=ship?"hit":"miss";if(ship)ship.hit.push(key);
+ const sunk=ship&&ship.hit.length===ship.length;
+ updateStats();
+ $("result").textContent=ship?(sunk?`🚢 You sunk the ${ship.name}!`:"🎯 HIT!"):"💦 MISS!";
+ $("detail").textContent=`Your shot was (${x}, ${y}) — ${quadrant(x,y)}. `+(ship?(sunk?"You found every point of this ship.":"A ship is at this point."):"No ship at this point.");
+ if(fleet.every(s=>s.hit.length===s.length)){finished=true;$("result").textContent="🏆 YOU FOUND THE ENTIRE FLEET!";$("detail").textContent=`All five ships found in ${Object.keys(shots).length} shots. Excellent coordinate work!`;}
+ draw();save();
+}
+svg.addEventListener("click",e=>{const g=e.target.closest(".point");if(g)fire(+g.dataset.x,+g.dataset.y);});
+svg.addEventListener("keydown",e=>{const g=e.target.closest(".point");if(g&&(e.key==="Enter"||e.key===" ")){e.preventDefault();fire(+g.dataset.x,+g.dataset.y);}});
+function reset(){
+ makeFleet();shots={};last=null;finished=false;
+ $("result").textContent="Choose a coordinate!";$("detail").textContent="Say the ordered pair and quadrant before firing.";
+ updateStats();draw();save();
+}
+$("newGame").addEventListener("click",()=>{if(confirm("Start a new game with a new hidden fleet? The current class game will be replaced."))reset();});
+$("resetShots").addEventListener("click",()=>{if(confirm("Clear all shots and create a new hidden fleet?"))reset();});
+$("repeat").addEventListener("click",()=>{if(!last){$("result").textContent="No shots yet!";return;}const [x,y]=last;$("result").textContent=`Last coordinate: (${x}, ${y})`;$("detail").textContent=`${quadrant(x,y)}. x is ${x<0?"negative":x>0?"positive":"zero"}; y is ${y<0?"negative":y>0?"positive":"zero"}.`;});
+if(!load())reset();else{updateStats();draw();}
+})();
+</script>
+</body>
+</html>
