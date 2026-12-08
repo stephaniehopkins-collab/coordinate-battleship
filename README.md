@@ -14,7 +14,7 @@ An interactive classroom math game designed to help middle school students pract
 ## Classroom Game Links
 
 - [Class 1 Battleship](https://stephaniehopkins-collab.github.io/coordinate-battleship/battleship-class-1-updated.html)
-- [Class 2 Battleship](https://stephaniehopkins-collab.github.io/coordinate-battleship/battleship-class-2-updated.html))
+- [Class 2 Battleship](https://stephaniehopkins-collab.github.io/coordinate-battleship/battleship-class-2-updated.html)
 
 ## How to Play
 1. Select an integer coordinate on the grid.
